@@ -1,6 +1,7 @@
 from typing import Optional
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.responses import Response
+from fastapi.templating import Jinja2Templates
 from contextlib import asynccontextmanager
 import torch
 from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
@@ -69,6 +70,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+# ==============================================================================
+# 공통 모듈 및 유틸리티 함수 (재사용성을 극대화하기 위해 분리된 로직)
+# ==============================================================================
+
 async def get_image_bytes(url: Optional[str], file: Optional[UploadFile]):
     """URL 또는 업로드 파일에서 이미지 바이트를 추출하는 공통 함수"""
     if file:
@@ -84,9 +89,48 @@ async def get_image_bytes(url: Optional[str], file: Optional[UploadFile]):
     else:
         raise HTTPException(status_code=400, detail="'file' 또는 'url' 중 하나를 필수로 제공해야 합니다.")
 
+def draw_object_detection(img_cv2: np.ndarray) -> np.ndarray:
+    """YOLOv8 객체 탐지 수행 후 바운딩 박스를 덧그린 이미지를 반환"""
+    results = yolo_det_model(img_cv2)
+    return results[0].plot()
+
+def draw_pose_estimation(img_cv2: np.ndarray) -> np.ndarray:
+    """YOLOv8 포즈 추정 수행 후 스켈레톤을 덧그린 이미지를 반환"""
+    results = yolo_pose_model(img_cv2)
+    return results[0].plot()
+
+def draw_face_mesh(img_cv2: np.ndarray) -> np.ndarray:
+    """MediaPipe 얼굴 그물망 추정 후 랜드마크를 덧그린 이미지를 반환"""
+    img_rgb = cv2.cvtColor(img_cv2, cv2.COLOR_BGR2RGB)
+    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=img_rgb)
+    detection_result = mp_face_detector.detect(mp_image)
+    
+    annotated_image = img_cv2.copy()
+    if detection_result.face_landmarks:
+        for face_landmarks in detection_result.face_landmarks:
+            for landmark in face_landmarks:
+                x = int(landmark.x * annotated_image.shape[1])
+                y = int(landmark.y * annotated_image.shape[0])
+                cv2.circle(annotated_image, (x, y), 1, (0, 255, 0), -1)
+    return annotated_image
+
+def encode_image_response(img_cv2: np.ndarray) -> Response:
+    """OpenCV 이미지를 JPEG로 인코딩하여 FastAPI Response 객체로 바로 반환해주는 공통 함수"""
+    is_success, buffer = cv2.imencode(".jpg", img_cv2)
+    if not is_success:
+        raise HTTPException(status_code=500, detail="이미지 인코딩 실패")
+    return Response(content=buffer.tobytes(), media_type="image/jpeg")
+
+
+# ==============================================================================
+# API 엔드포인트
+# ==============================================================================
+
+templates = Jinja2Templates(directory="templates")
+
 @app.get("/")
-def read_root():
-    return {"message": "Welcome to the Multi-AI API Server"}
+def read_root(request: Request):
+    return templates.TemplateResponse(request=request, name="index.html")
 
 @app.post("/classify")
 async def classify_image(
@@ -123,66 +167,49 @@ async def detect_objects(
     url: Optional[str] = Form(None, description="객체 탐지할 이미지의 URL"), 
     file: Optional[UploadFile] = File(None, description="객체 탐지할 로컬 이미지 파일")
 ):
-    """객체 탐지 API (YOLOv8n) - 바운딩 박스가 그려진 이미지 파일 반환"""
+    """객체 탐지 단일 API"""
     contents = await get_image_bytes(url, file)
-    nparr = np.frombuffer(contents, np.uint8)
-    img_cv2 = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    img_cv2 = cv2.imdecode(np.frombuffer(contents, np.uint8), cv2.IMREAD_COLOR)
     
-    results = yolo_det_model(img_cv2)
-    im_array = results[0].plot()
-    
-    is_success, buffer = cv2.imencode(".jpg", im_array)
-    if not is_success:
-        raise HTTPException(status_code=500, detail="이미지 인코딩 실패")
-    
-    # 이미지를 HTTP 응답으로 직접 전송 (API 테스트에서 바로 이미지가 보입니다)
-    return Response(content=buffer.tobytes(), media_type="image/jpeg")
+    img_cv2 = draw_object_detection(img_cv2)
+    return encode_image_response(img_cv2)
 
 @app.post("/pose")
 async def estimate_pose(
     url: Optional[str] = Form(None, description="포즈 추정할 이미지의 URL"), 
     file: Optional[UploadFile] = File(None, description="포즈 추정할 로컬 이미지 파일")
 ):
-    """포즈 추정 API (YOLOv8n-pose) - 스켈레톤이 그려진 이미지 파일 반환"""
+    """포즈 추정 단일 API"""
     contents = await get_image_bytes(url, file)
-    nparr = np.frombuffer(contents, np.uint8)
-    img_cv2 = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    img_cv2 = cv2.imdecode(np.frombuffer(contents, np.uint8), cv2.IMREAD_COLOR)
     
-    results = yolo_pose_model(img_cv2)
-    im_array = results[0].plot()
-    
-    is_success, buffer = cv2.imencode(".jpg", im_array)
-    if not is_success:
-        raise HTTPException(status_code=500, detail="이미지 인코딩 실패")
-    
-    return Response(content=buffer.tobytes(), media_type="image/jpeg")
+    img_cv2 = draw_pose_estimation(img_cv2)
+    return encode_image_response(img_cv2)
 
 @app.post("/facemesh")
 async def generate_facemesh(
     url: Optional[str] = Form(None, description="Face Mesh를 그릴 이미지의 URL"), 
     file: Optional[UploadFile] = File(None, description="Face Mesh를 그릴 로컬 이미지 파일")
 ):
-    """얼굴 그물망 API (MediaPipe) - 랜드마크가 찍힌 이미지 파일 반환"""
+    """얼굴 그물망 단일 API"""
     contents = await get_image_bytes(url, file)
-    nparr = np.frombuffer(contents, np.uint8)
-    img_cv2 = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    img_cv2 = cv2.imdecode(np.frombuffer(contents, np.uint8), cv2.IMREAD_COLOR)
     
-    # MediaPipe용 RGB 변환
-    img_rgb = cv2.cvtColor(img_cv2, cv2.COLOR_BGR2RGB)
-    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=img_rgb)
-    
-    detection_result = mp_face_detector.detect(mp_image)
-    
-    annotated_image = img_cv2.copy()
-    if detection_result.face_landmarks:
-        for face_landmarks in detection_result.face_landmarks:
-            for landmark in face_landmarks:
-                x = int(landmark.x * annotated_image.shape[1])
-                y = int(landmark.y * annotated_image.shape[0])
-                cv2.circle(annotated_image, (x, y), 1, (0, 255, 0), -1)
+    img_cv2 = draw_face_mesh(img_cv2)
+    return encode_image_response(img_cv2)
 
-    is_success, buffer = cv2.imencode(".jpg", annotated_image)
-    if not is_success:
-        raise HTTPException(status_code=500, detail="이미지 인코딩 실패")
+@app.post("/all-in-one")
+async def process_all_in_one(
+    url: Optional[str] = Form(None, description="통합 분석할 이미지의 URL"), 
+    file: Optional[UploadFile] = File(None, description="통합 분석할 로컬 이미지 파일")
+):
+    """[통합 API] 객체 탐지 + 포즈 추정 + 얼굴 그물망을 하나의 이미지에 모두 그려서 반환"""
+    contents = await get_image_bytes(url, file)
+    img_cv2 = cv2.imdecode(np.frombuffer(contents, np.uint8), cv2.IMREAD_COLOR)
     
-    return Response(content=buffer.tobytes(), media_type="image/jpeg")
+    # 각각 독립된 시각화 함수들을 호출하여 하나의 이미지 객체(img_cv2) 위에 차례대로 덧그립니다.
+    img_cv2 = draw_face_mesh(img_cv2)       # 얼굴 랜드마크 덧그리기
+    img_cv2 = draw_pose_estimation(img_cv2) # 포즈 스켈레톤 덧그리기
+    img_cv2 = draw_object_detection(img_cv2)# 바운딩 박스 덧그리기
+    
+    return encode_image_response(img_cv2)

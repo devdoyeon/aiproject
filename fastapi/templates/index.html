@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>마법의 AI 사진 분석기</title>
+    <!-- 한글이 예쁘게 나오는 웹 폰트 (Pretendard) 적용 -->
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --surface-color: rgba(30, 41, 59, 0.7);
+            --primary-color: #3b82f6;
+            --primary-hover: #2563eb;
+            --text-color: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255,255,255,0.1);
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at top right, #1e1b4b, #0f172a);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 850px;
+            margin-top: 40px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        h1 {
+            text-align: center;
+            font-weight: 800;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(to right, #60a5fa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            word-break: keep-all;
+        }
+        p.subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            margin-bottom: 30px;
+            font-size: 1.1rem;
+            word-break: keep-all;
+            line-height: 1.5;
+        }
+        
+        /* 탭 형식의 헤더 내비게이션 */
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            padding: 12px 20px;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Pretendard', sans-serif;
+        }
+        .tab-btn:hover {
+            background: rgba(59, 130, 246, 0.2);
+            color: white;
+        }
+        .tab-btn.active {
+            background: var(--primary-color);
+            color: white;
+            border-color: var(--primary-hover);
+            box-shadow: 0 4px 15px -3px rgba(59, 130, 246, 0.5);
+        }
+        
+        /* 선택된 기능에 대한 친절한 설명창 */
+        .task-desc {
+            text-align: center;
+            color: #e2e8f0;
+            font-size: 1.05rem;
+            margin-bottom: 30px;
+            padding: 18px;
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 14px;
+            border: 1px dashed rgba(59, 130, 246, 0.5);
+            word-break: keep-all;
+            line-height: 1.4;
+        }
+
+        .card {
+            background: var(--surface-color);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 30px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .form-group {
+            margin-bottom: 25px;
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 1.05rem;
+            color: #e2e8f0;
+        }
+        input[type="text"], input[type="file"] {
+            background: rgba(15, 23, 42, 0.5);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 16px;
+            color: white;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.3s ease;
+            font-family: 'Pretendard', sans-serif;
+        }
+        input[type="text"]:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+        }
+        input[type="file"]::file-selector-button {
+            background: #1e293b;
+            color: white;
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-right: 15px;
+            font-family: 'Pretendard', sans-serif;
+            transition: background 0.3s;
+        }
+        input[type="file"]::file-selector-button:hover {
+            background: #334155;
+        }
+        
+        .divider {
+            text-align: center;
+            margin: 15px 0;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+        }
+        .divider::before, .divider::after {
+            content: "";
+            flex: 1;
+            border-bottom: 1px solid var(--border-color);
+            margin: 0 10px;
+        }
+        
+        .submit-btn {
+            width: 100%;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 16px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+            font-family: 'Pretendard', sans-serif;
+        }
+        .submit-btn:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.4);
+        }
+        .result-container {
+            margin-top: 40px;
+            width: 100%;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            animation: fadeIn 0.5s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .result-image {
+            max-width: 100%;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            border: 1px solid var(--border-color);
+        }
+        .json-result {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 25px;
+            border-radius: 16px;
+            font-size: 1.15rem;
+            border: 1px solid var(--border-color);
+            color: #f8fafc;
+            box-sizing: border-box;
+            line-height: 1.8;
+        }
+        .json-result strong {
+            color: #a7f3d0;
+        }
+        .loader {
+            display: none;
+            width: 50px;
+            height: 50px;
+            border: 5px solid var(--border-color);
+            border-top: 5px solid var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 40px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>마법의 AI 사진 분석기</h1>
+    <p class="subtitle">사진을 올리면 인공지능이 무엇이 찍혔는지, 어떤 자세인지 똑똑하게 분석해 줍니다.<br>전문 지식이 없어도 누구나 쉽게 사용할 수 있어요!</p>
+
+    <!-- 1. 리스트 대신 만든 깔끔한 상단 헤더(탭) 내비게이션 -->
+    <div class="tabs" id="task-tabs">
+        <button type="button" class="tab-btn active" data-task="/all-in-one" data-desc="✨ 사물 찾기 + 사람 뼈대 그리기 + 얼굴 윤곽선을 한 번의 클릭으로 모두 분석합니다!">✨ 종합 분석</button>
+        <button type="button" class="tab-btn" data-task="/detect" data-desc="🔍 사람, 자동차, 강아지 등 사진 속에 있는 다양한 사물들을 찾아 네모 박스로 표시해 줍니다.">🔍 사물 찾기</button>
+        <button type="button" class="tab-btn" data-task="/pose" data-desc="🕺 사람의 주요 관절을 인식해서 사진 속 인물의 자세를 졸라맨 형태의 뼈대로 그려줍니다.">🕺 자세 분석</button>
+        <button type="button" class="tab-btn" data-task="/facemesh" data-desc="🎭 눈, 코, 입 모양을 따라 얼굴 전체에 정밀한 3D 그물망(Mesh)을 씌워줍니다.">🎭 얼굴 윤곽</button>
+        <button type="button" class="tab-btn" data-task="/classify" data-desc="🏷️ 이 사진이 전반적으로 어떤 사진인지 AI가 상위 5개의 정답을 추측해서 알려줍니다.">🏷️ 주제 맞추기</button>
+    </div>
+    
+    <!-- 2. 클릭한 탭의 기능 설명이 나타나는 영역 -->
+    <div class="task-desc" id="task-desc">
+        ✨ 사물 찾기 + 사람 뼈대 그리기 + 얼굴 윤곽선을 한 번의 클릭으로 모두 분석합니다!
+    </div>
+
+    <div class="card">
+        <form id="ai-form">
+            <!-- 3. 선택된 기능(API 경로)을 저장해두는 숨겨진 입력창 -->
+            <input type="hidden" id="task" name="task" value="/all-in-one">
+
+            <div class="form-group">
+                <label for="url">1. 인터넷에 있는 사진 주소(URL)를 복사해서 붙여넣거나</label>
+                <input type="text" id="url" name="url" placeholder="예: https://example.com/photo.jpg">
+            </div>
+
+            <div class="divider">또는</div>
+
+            <div class="form-group">
+                <label for="file">2. 내 컴퓨터나 휴대폰에 있는 사진을 직접 선택하세요</label>
+                <input type="file" id="file" name="file" accept="image/*">
+            </div>
+
+            <button type="submit" class="submit-btn">🚀 인공지능 분석 시작하기</button>
+        </form>
+    </div>
+
+    <div class="loader" id="loader"></div>
+
+    <div class="result-container" id="result-container">
+        <!-- 결과가 여기에 표시됩니다 -->
+    </div>
+</div>
+
+<script>
+    // 탭 전환 로직 (헤더 버튼 클릭 시 작동)
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const taskInput = document.getElementById('task');
+    const taskDesc = document.getElementById('task-desc');
+
+    tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            // 모든 탭의 선택(active) 표시 지우기
+            tabBtns.forEach(b => b.classList.remove('active'));
+            
+            // 클릭한 탭에만 선택(active) 표시 켜기
+            btn.classList.add('active');
+            
+            // 폼을 전송할 목적지 URL과 설명글 업데이트하기
+            taskInput.value = btn.getAttribute('data-task');
+            taskDesc.textContent = btn.getAttribute('data-desc');
+            
+            // 탭을 바꾸면 기존에 떠있던 결과물 숨기기
+            document.getElementById('result-container').style.display = 'none';
+        });
+    });
+
+    // 폼 제출 로직
+    document.getElementById('ai-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const task = taskInput.value;
+        const url = document.getElementById('url').value;
+        const fileInput = document.getElementById('file');
+        
+        const resultContainer = document.getElementById('result-container');
+        const loader = document.getElementById('loader');
+        
+        resultContainer.style.display = 'none';
+        resultContainer.innerHTML = '';
+        
+        if(!url && (!fileInput.files || fileInput.files.length === 0)) {
+            alert('인터넷 사진 주소를 입력하거나 직접 사진을 선택해 주세요!');
+            return;
+        }
+
+        const formData = new FormData();
+        if (url) formData.append('url', url);
+        if (fileInput.files.length > 0) formData.append('file', fileInput.files[0]);
+
+        // 로딩 애니메이션 표시
+        loader.style.display = 'block';
+
+        try {
+            const response = await fetch(task, {
+                method: 'POST',
+                body: formData
+            });
+
+            if(!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.detail || '분석 중 문제가 발생했습니다. 다른 사진으로 시도해 보세요.');
+            }
+
+            const contentType = response.headers.get("content-type");
+            
+            // 주제 맞추기(Classification)는 JSON 텍스트로 오기 때문에 일반인이 읽기 좋게 꾸밉니다.
+            if (contentType && contentType.includes("application/json")) {
+                const data = await response.json();
+                
+                let htmlContent = '<h3 style="align-self: flex-start; margin-bottom: 15px; font-size: 1.4rem;">분석 결과 (어떤 사진일까요?)</h3><div class="json-result">';
+                
+                data.results.forEach((item, index) => {
+                    const percent = (item.probability * 100).toFixed(1);
+                    htmlContent += `<div><strong>${index + 1}위:</strong> ${item.label} (확률: <strong>${percent}%</strong>)</div>`;
+                });
+                
+                htmlContent += `<div style="margin-top: 20px; font-size: 0.95rem; color: #94a3b8;">분석 소요 시간: ${data.inference_time_ms} 밀리초</div>`;
+                htmlContent += '</div>';
+                
+                resultContainer.innerHTML = htmlContent;
+            } 
+            // 그 외(탐지, 포즈, 윤곽선, 종합)는 전부 완성된 이미지로 오므로 그대로 띄워줍니다.
+            else {
+                const blob = await response.blob();
+                const imgUrl = URL.createObjectURL(blob);
+                resultContainer.innerHTML = `
+                    <h3 style="align-self: flex-start; margin-bottom: 15px; font-size: 1.4rem;">시각화된 분석 결과</h3>
+                    <img src="${imgUrl}" class="result-image" alt="인공지능이 분석한 결과 이미지">
+                `;
+            }
+            resultContainer.style.display = 'flex';
+        } catch (error) {
+            alert('오류: ' + error.message);
+        } finally {
+            // 완료 후 로딩 스피너 숨기기
+            loader.style.display = 'none';
+        }
+    });
+</script>
+
+</body>
+</html>

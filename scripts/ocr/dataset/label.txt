@@ -1,0 +1,3 @@
+ocrtest1.jpg,117-15-19868
+ocrtest2.jpg,402-22-18542
+ocrtest3.jpg,549-28-00775

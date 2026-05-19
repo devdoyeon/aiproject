@@ -1,0 +1,9 @@
+# 필수 패키지 설치
+pip install -r requirements.txt
+
+# FastAPI 서버 실행 (코드 변경 시 자동 재시작 옵션 포함)
+uvicorn main:app --reload
+
+# 실행 후 브라우저에서 아래 주소로 접속
+# Ollama 프론트엔드: http://127.0.0.1:8000/ollama/front
+# API 문서 (Swagger UI): http://127.0.0.1:8000/docs

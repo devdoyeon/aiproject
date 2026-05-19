@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+aiofiles
+google-genai
+python-dotenv
+jinja2
+python-multipart

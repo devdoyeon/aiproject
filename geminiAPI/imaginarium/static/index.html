@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Imaginarium - 상상력 놀이터</title>
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Background animated blobs -->
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+
+    <div class="container" id="app">
+        <!-- Home Screen -->
+        <div id="home-screen" class="screen active">
+            <header>
+                <h1>Imaginarium</h1>
+                <p>당신의 상상력이 현실이 되는 곳</p>
+            </header>
+            <div class="card-container">
+                <div class="mode-card" onclick="startMode('adventure')">
+                    <div class="card-icon"><i class="fa-solid fa-meteor"></i></div>
+                    <h2>평행우주 모험기</h2>
+                    <p>당신의 선택으로 만들어가는 무한한 우주. 예측할 수 없는 스토리의 주인공이 되어보세요.</p>
+                </div>
+                <div class="mode-card" onclick="startMode('teatime')">
+                    <div class="card-icon"><i class="fa-solid fa-mug-hot"></i></div>
+                    <h2>역사 인물 티타임</h2>
+                    <p>위인들과의 따뜻한 차 한 잔. 현대 문물에 대한 그들의 신선한 반응을 확인해보세요.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Screen -->
+        <div id="chat-screen" class="screen">
+            <div class="chat-header">
+                <button class="back-btn" onclick="goHome()"><i class="fa-solid fa-chevron-left"></i> 뒤로가기</button>
+                <h2 id="chat-title">채팅</h2>
+                
+                <div id="character-selector" class="character-select-wrapper" style="display: none;">
+                    <select id="character-select" onchange="changeCharacter()">
+                        <option value="이순신 장군">이순신 장군</option>
+                        <option value="소크라테스">소크라테스</option>
+                        <option value="스티브 잡스">스티브 잡스</option>
+                        <option value="마리 앙투아네트">마리 앙투아네트</option>
+                        <option value="세종대왕">세종대왕</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="chat-box" id="chat-box">
+                <!-- Messages will appear here -->
+            </div>
+            
+            <div class="input-area">
+                <input type="text" id="user-input" placeholder="메시지를 입력하세요..." onkeypress="handleKeyPress(event)">
+                <button onclick="sendMessage()" id="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Ollama API Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f9fafb;
+            color: #333;
+            margin: 0;
+            padding: 40px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #111827;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #4b5563;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        textarea {
+            height: 120px;
+            resize: vertical;
+        }
+        button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 14px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #2563eb;
+        }
+        button:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+        .result-container {
+            margin-top: 30px;
+        }
+        pre {
+            background-color: #f3f4f6;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 15px;
+            line-height: 1.5;
+            min-height: 100px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Ollama API 테스트 프론트엔드</h1>
+        
+        <div class="form-group">
+            <label for="model">Ollama 모델명:</label>
+            <input type="text" id="model" value="qwen3.5:0.8b" placeholder="예: llama3, qwen, gemma 등">
+        </div>
+
+        <div class="form-group">
+            <label for="prompt">프롬프트 입력:</label>
+            <textarea id="prompt">안녕하세요! Gemini API 테스트입니다. 당신은 누구인가요?</textarea>
+        </div>
+        
+        <button id="submitBtn" onclick="callApi()">요청 보내기</button>
+        
+        <div class="result-container">
+            <label>결과 출력:</label>
+            <pre id="result">여기에 결과가 표시됩니다.</pre>
+        </div>
+    </div>
+
+    <script>
+        async function callApi() {
+            const promptText = document.getElementById('prompt').value;
+            const modelName = document.getElementById('model').value;
+            const resultBox = document.getElementById('result');
+            const submitBtn = document.getElementById('submitBtn');
+            
+            // 로딩 상태 표시
+            resultBox.textContent = "Ollama 모델에서 응답을 생성하고 있습니다...\n잠시만 기다려주세요.";
+            submitBtn.disabled = true;
+            submitBtn.textContent = "처리 중...";
+            
+            try {
+                const response = await fetch('/lim/ollama', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        text: promptText,
+                        model: modelName
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultBox.textContent = data.formatted_result;
+                } else {
+                    resultBox.textContent = "API 에러: " + data.error;
+                }
+            } catch (e) {
+                resultBox.textContent = "호출 실패: 서버와 통신할 수 없습니다.\n\n" + e.message;
+            } finally {
+                // 상태 복구
+                submitBtn.disabled = false;
+                submitBtn.textContent = "요청 보내기";
+            }
+        }
+    </script>
+</body>
+</html>
